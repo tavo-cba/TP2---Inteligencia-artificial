@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TP2 - Inteligencia Artificial</title>
+    <style>
+      :root {
+        --bg: #0f172a;
+        --panel: #111827;
+        --ink: #e5e7eb;
+        --muted: #9ca3af;
+      }
+      * {
+        box-sizing: border-box;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Inter,
+          Arial, sans-serif;
+      }
+      body {
+        margin: 0;
+        background: linear-gradient(180deg, #0b1220, #0f172a);
+        color: var(--ink);
+      }
+      header {
+        padding: 20px;
+      }
+      h1 {
+        margin: 0 0 6px 0;
+        font-weight: 700;
+        letter-spacing: 0.2px;
+      }
+      .sub {
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .wrap {
+        display: grid;
+        grid-template-columns: 360px 1fr;
+        gap: 18px;
+        padding: 0 20px 22px 20px;
+      }
+      .card {
+        background: var(--panel);
+        border: 1px solid #1f2937;
+        border-radius: 16px;
+        padding: 14px 14px 12px;
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      label {
+        font-size: 13px;
+        color: #cbd5e1;
+      }
+      input[type="number"],
+      input[type="range"],
+      select {
+        background: #0b1220;
+        color: #e5e7eb;
+        border: 1px solid #334155;
+        border-radius: 10px;
+        padding: 8px 10px;
+      }
+      input[type="range"] {
+        width: 100%;
+      }
+      .btn {
+        background: #0ea5e9;
+        color: white;
+        border: none;
+        border-radius: 12px;
+        padding: 10px 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .btn.secondary {
+        background: #334155;
+      }
+      .btn.start {
+        background: #7c1;
+      }
+      .btn.warn {
+        background: #ef4444;
+      }
+      .btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .m {
+        background: #0b1220;
+        border: 1px solid #1f2937;
+        border-radius: 12px;
+        padding: 8px;
+      }
+      .m b {
+        display: block;
+        font-size: 12px;
+        color: #9ca3af;
+      }
+      .m span {
+        font-size: 16px;
+      }
+
+      canvas {
+        background: #0b1220;
+        border: 1px solid #1f2937;
+        border-radius: 16px;
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .small {
+        font-size: 12px;
+        color: #a1a1aa;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>TP2 · Inteligencia Artificial - Búsqueda 1D</h1>
+      <div class="sub">
+        Modelo 1D del eje horizontal <b>H</b>. El motor sólo puede moverse a
+        izquierda o derecha de a <b>1</b> nodo. Implementa
+        <b>BFS</b> (exhaustiva) y <b>A*</b> (heurística h=|i−G|). Al finalizar,
+        quedan pintados los <b>visitados</b> y el <b>camino</b>.
+      </div>
+    </header>
+
+    <div class="wrap">
+      <section class="card" id="controls">
+        <div class="row" style="justify-content: space-between">
+          <div>
+            <label>Longitud (nodos)</label>
+            <input type="number" id="nLen" value="120" min="8" max="5000" />
+          </div>
+          <div>
+            <label>Tamaño celda</label>
+            <input type="number" id="cellSize" value="35" min="15" max="50" />
+          </div>
+        </div>
+
+        <div class="row" style="margin-top: 10px; gap: 10px; flex-wrap: wrap">
+          <button class="btn" id="btnBuild">Generar línea</button>
+          <button class="btn secondary" id="btnClear">Limpiar</button>
+        </div>
+
+        <div>
+          <label>Velocidad de animación</label>
+          <input type="range" id="speed" min="25" max="100" value="75" />
+        </div>
+
+        <div class="row" style="margin-top: 10px; gap: 10px; flex-wrap: wrap">
+          <button class="btn start" id="btnSetS">Colocar Inicio (S)</button>
+          <button class="btn warn" id="btnSetG">Colocar Meta (G)</button>
+        </div>
+
+        <div class="row" style="gap: 10px; flex-wrap: wrap; margin-top: 10px">
+          <button class="btn" id="runBFS">
+            Ejecutar Búsqueda Exhaustiva (BFS)
+          </button>
+          <button class="btn" id="runAStar">
+            Ejecutar Búsqueda Heurística (A*)
+          </button>
+          <button class="btn warn" id="btnStop">Detener</button>
+        </div>
+
+        <div class="row" style="gap: 10px; flex-wrap: wrap; margin-top: 10px">
+          <button class="btn secondary" id="btnToggleVisited">
+            Ocultar visitados
+          </button>
+          <button class="btn secondary" id="btnReplay">
+            Reiniciar animación
+          </button>
+        </div>
+
+        <div class="metrics">
+          <div class="m">
+            <b>Nodos explorados</b><span id="mExplored">0</span>
+          </div>
+          <div class="m">
+            <b>Longitud del camino</b><span id="mLen">0</span>
+          </div>
+          <div class="m"><b>Costo total</b><span id="mCost">0</span></div>
+          <div class="m"><b>Tiempo (ms)</b><span id="mTime">0</span></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <canvas id="line" height="160"></canvas>
+        <div class="small" style="margin-top: 10px">
+          Hacé click para fijar <b>Inicio</b> o <b>Meta</b> según el modo. El
+          motor se mueve ±1 sobre el eje H. Al terminar, los nodos
+          <b>visitados</b> y el <b>camino</b> quedan visibles para análisis
+          (podés ocultar/mostrar los visitados y reanimar). El lienzo ajusta
+          columnas al ancho y agrega filas automáticamente.
+        </div>
+      </section>
+    </div>
+
+    <script>
+      (function () {
+        let N = 120,
+          cellSize = 35; // paso fijo = 1, sin obstáculos
+        let S = null,
+          G = null; // índices 0..N-1
+        let mode = "setS"; // sólo setS / setG
+        let running = false,
+          stopFlag = false,
+          animTimer = null;
+
+        const cvs = document.getElementById("line");
+        const ctx = cvs.getContext("2d");
+
+        let cols = 0,
+          rows = 0; // computados por ancho disponible
+        let lastVisited = [];
+        let lastPath = [];
+        let lastOrder = [];
+        let lastExplored = 0;
+        let lastCost = 0;
+        let lastTime = 0;
+        let showVisited = true;
+
+        function computeLayout() {
+          const parent = cvs.parentElement.getBoundingClientRect();
+          cvs.width = Math.max(300, Math.floor(parent.width - 2));
+          cols = Math.max(1, Math.floor(cvs.width / cellSize));
+          rows = Math.max(1, Math.ceil(N / cols));
+          cvs.height = rows * cellSize + 2;
+        }
+
+        function build() {
+          S = null;
+          G = null;
+          clearOverlays();
+          updateMetrics(0, 0, 0, 0);
+          draw();
+        }
+
+        function clearOverlays() {
+          lastVisited = [];
+          lastPath = [];
+          lastOrder = [];
+          lastExplored = 0;
+          lastCost = 0;
+          lastTime = 0;
+        }
+
+        function indexToRC(i) {
+          return { r: Math.floor(i / cols), c: i % cols };
+        }
+        function rcToIndex(r, c) {
+          return r * cols + c;
+        }
+
+        function paintCell(i, color) {
+          const { r, c } = indexToRC(i);
+          const x = c * cellSize,
+            y = r * cellSize;
+          ctx.fillStyle = color;
+          ctx.fillRect(x, y, cellSize - 1, cellSize - 1);
+        }
+
+        function draw() {
+          computeLayout();
+          ctx.clearRect(0, 0, cvs.width, cvs.height);
+          for (let i = 0; i < N; i++) {
+            const { r, c } = indexToRC(i);
+            const x = c * cellSize,
+              y = r * cellSize;
+            ctx.fillStyle = "#0b1220";
+            ctx.fillRect(x, y, cellSize - 1, cellSize - 1);
+            ctx.strokeStyle = "#0f172a";
+            ctx.strokeRect(x + 0.5, y + 0.5, cellSize - 2, cellSize - 2);
+          }
+          if (showVisited && lastVisited.length) {
+            for (const v of lastVisited) paintCell(v, "#0ea5e980");
+          }
+          if (lastPath.length) {
+            for (const p of lastPath) paintCell(p, "#a78bfa");
+          }
+          if (S !== null) paintCell(S, "#22c55e");
+          if (G !== null) paintCell(G, "#ef4444");
+        }
+
+        function drawVisited(order) {
+          if (!showVisited) return;
+          for (const i of order) paintCell(i, "#0ea5e980");
+          if (S !== null) paintCell(S, "#22c55e");
+          if (G !== null) paintCell(G, "#ef4444");
+        }
+        function drawPath(path) {
+          for (const i of path) paintCell(i, "#a78bfa");
+          if (S !== null) paintCell(S, "#22c55e");
+          if (G !== null) paintCell(G, "#ef4444");
+        }
+
+        function updateMetrics(exp, len, cost, time) {
+          document.getElementById("mExplored").textContent = exp;
+          document.getElementById("mLen").textContent = len;
+          document.getElementById("mCost").textContent = cost.toFixed(2);
+          document.getElementById("mTime").textContent = time;
+        }
+
+        // vecinos (paso fijo = 1 a izquierda/derecha)
+        function neighbors(i) {
+          const out = [];
+          const left = i - 1,
+            right = i + 1;
+          if (left >= 0) out.push(left);
+          if (right < N) out.push(right);
+          return out;
+        }
+
+        // BFS (exhaustiva)
+        function bfs() {
+          const t0 = performance.now();
+          const q = [S];
+          const seen = new Set([S]);
+          const came = new Map();
+          const order = [];
+          while (q.length) {
+            const v = q.shift();
+            order.push(v);
+            if (v === G) {
+              const t = performance.now() - t0;
+              return {
+                came,
+                order,
+                explored: order.length,
+                time: Math.round(t),
+              };
+            }
+            for (const nb of neighbors(v))
+              if (!seen.has(nb)) {
+                seen.add(nb);
+                came.set(nb, v);
+                q.push(nb);
+              }
+          }
+          const t = performance.now() - t0;
+          return { came, order, explored: order.length, time: Math.round(t) };
+        }
+
+        function heuristic(i) {
+          return Math.abs(i - G);
+        }
+
+        // A*
+        function aStar() {
+          const t0 = performance.now();
+          const open = [];
+          const inOpen = new Set();
+          const g = new Map();
+          const came = new Map();
+          const order = [];
+          function push(node, f) {
+            open.push({ node, f });
+            inOpen.add(node);
+            siftUp(open.length - 1);
+          }
+          function swap(i, j) {
+            const t = open[i];
+            open[i] = open[j];
+            open[j] = t;
+          }
+          function siftUp(i) {
+            while (i > 0) {
+              const p = (i - 1) >> 1;
+              if (open[i].f < open[p].f) {
+                swap(i, p);
+                i = p;
+              } else break;
+            }
+          }
+          function siftDown(i) {
+            const n = open.length;
+            while (true) {
+              let l = i * 2 + 1,
+                r = i * 2 + 2,
+                s = i;
+              if (l < n && open[l].f < open[s].f) s = l;
+              if (r < n && open[r].f < open[s].f) s = r;
+              if (s !== i) {
+                swap(i, s);
+                i = s;
+              } else break;
+            }
+          }
+          function pop() {
+            const top = open[0];
+            const last = open.pop();
+            if (open.length) {
+              open[0] = last;
+              siftDown(0);
+            }
+            inOpen.delete(top.node);
+            return top;
+          }
+
+          g.set(S, 0);
+          push(S, heuristic(S));
+          while (open.length) {
+            const { node } = pop();
+            order.push(node);
+            if (node === G) {
+              const t = performance.now() - t0;
+              return {
+                came,
+                order,
+                explored: order.length,
+                time: Math.round(t),
+                g,
+              };
+            }
+            for (const nb of neighbors(node)) {
+              const tentative = (g.get(node) ?? Infinity) + 1; // costo unario
+              if (tentative < (g.get(nb) ?? Infinity)) {
+                g.set(nb, tentative);
+                came.set(nb, node);
+                const h = heuristic(nb);
+                const eps = 1e-4 * h; // tie-breaker suave
+                const f = tentative + h + eps;
+                push(nb, f);
+              }
+            }
+          }
+          const t = performance.now() - t0;
+          return {
+            came,
+            order,
+            explored: order.length,
+            time: Math.round(t),
+            g,
+          };
+        }
+
+        function reconstruct(came, end) {
+          const path = [];
+          let cur = end;
+          if (S === null || G === null) return path;
+          if (!came.has(end) && S !== end) return path;
+          while (true) {
+            path.push(cur);
+            if (cur === S) break;
+            cur = came.get(cur);
+          }
+          path.reverse();
+          return path;
+        }
+
+        function animate(order, path, explored, cost, time) {
+          running = true;
+          stopFlag = false;
+          clearInterval(animTimer);
+          draw();
+          const speed = +document.getElementById("speed").value;
+          const delay = 1 + (100 - speed) * 3;
+          let i = 0;
+          lastVisited = [];
+          lastPath = [];
+          lastOrder = order.slice();
+          lastExplored = explored;
+          lastCost = cost;
+          lastTime = time;
+          animTimer = setInterval(() => {
+            if (stopFlag || i >= order.length) {
+              clearInterval(animTimer);
+              if (!stopFlag) {
+                lastVisited = order.slice();
+                lastPath = path.slice();
+                draw();
+                updateMetrics(
+                  explored,
+                  path.length ? path.length - 1 : 0,
+                  cost,
+                  time
+                );
+              }
+              running = false;
+              return;
+            }
+            draw();
+            lastVisited = order.slice(0, i);
+            drawVisited(lastVisited);
+            i++;
+          }, delay);
+        }
+
+        function indexFromEvent(evt) {
+          const rect = cvs.getBoundingClientRect();
+          const scaleX = cvs.width / rect.width;
+          const scaleY = cvs.height / rect.height;
+          const x = (evt.clientX - rect.left) * scaleX;
+          const y = (evt.clientY - rect.top) * scaleY;
+          const c = Math.floor(x / cellSize);
+          const r = Math.floor(y / cellSize);
+          if (c < 0 || r < 0) return null;
+          const i = rcToIndex(r, c);
+          if (i < 0 || i >= N) return null;
+          return i;
+        }
+
+        let mouseDown = false;
+        cvs.addEventListener("mousedown", (e) => {
+          mouseDown = true;
+          handle(e);
+        });
+        window.addEventListener("mouseup", () => {
+          mouseDown = false;
+        });
+        cvs.addEventListener("mousemove", (e) => {
+          if (mouseDown) handle(e);
+        });
+
+        function handle(e) {
+          const i = indexFromEvent(e);
+          if (i === null) return;
+          if (mode === "setS") {
+            if (i === G) return;
+            S = i;
+            draw();
+          } else if (mode === "setG") {
+            if (i === S) return;
+            G = i;
+            draw();
+          }
+        }
+
+        document.getElementById("btnBuild").onclick = () => {
+          N = +document.getElementById("nLen").value;
+          cellSize = +document.getElementById("cellSize").value;
+          build();
+        };
+        document.getElementById("btnClear").onclick = () => {
+          build();
+        };
+        document.getElementById("btnSetS").onclick = () => {
+          mode = "setS";
+        };
+        document.getElementById("btnSetG").onclick = () => {
+          mode = "setG";
+        };
+        document.getElementById("btnStop").onclick = () => {
+          stopFlag = true;
+          running = false;
+          clearInterval(animTimer);
+        };
+
+        document.getElementById("btnToggleVisited").onclick = () => {
+          showVisited = !showVisited;
+          document.getElementById("btnToggleVisited").textContent = showVisited
+            ? "Ocultar visitados"
+            : "Mostrar visitados";
+          draw();
+        };
+
+        document.getElementById("btnReplay").onclick = () => {
+          if (!lastOrder.length) return; // nada para reanimar
+          if (running) return;
+          // limpiar overlays pero conservar S/G y los datos del último run
+          lastVisited = [];
+          lastPath = [];
+          updateMetrics(0, 0, 0, 0);
+          draw();
+          // reanimar con los datos guardados
+          animate(
+            lastOrder.slice(),
+            lastPath.slice(),
+            lastExplored,
+            lastCost,
+            lastTime
+          );
+        };
+
+        document.getElementById("runBFS").onclick = () => {
+          if (S === null || G === null) {
+            alert("Colocá Inicio (S) y Meta (G)");
+            return;
+          }
+          if (running) return;
+          const { came, order, explored, time } = bfs();
+          const path = reconstruct(came, G);
+          const cost = path.length ? path.length - 1 : 0; // costo unario
+          animate(order, path, explored, cost, time);
+        };
+
+        document.getElementById("runAStar").onclick = () => {
+          if (S === null || G === null) {
+            alert("Colocá Inicio (S) y Meta (G)");
+            return;
+          }
+          if (running) return;
+          const { came, order, explored, time } = aStar();
+          const path = reconstruct(came, G);
+          const cost = path.length ? path.length - 1 : 0;
+          animate(order, path, explored, cost, time);
+        };
+
+        window.addEventListener("resize", () => {
+          draw();
+        });
+
+        // init
+        build();
+      })();
+    </script>
+  </body>
+</html>
